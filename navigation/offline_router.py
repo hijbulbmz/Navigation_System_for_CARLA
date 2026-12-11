@@ -161,6 +161,8 @@ class OfflineCacheRouter:
                 seg_yaw = math.degrees(math.atan2(n2[1] - n1[1], n2[0] - n1[0]))
                 directed_yaws.setdefault(n1, []).append(seg_yaw)
 
+        self._heal_broken_endpoints(graph, max_gap_m=3.0)
+
         solver = DynamicPhysarumSolver(graph, config=self.physarum_config)
         if self._pending_obstacles:
             solver.set_obstacles(list(self._pending_obstacles.values()))
@@ -173,6 +175,38 @@ class OfflineCacheRouter:
         self._cached_bounds = data.get("bounds", {})
         self._directed_out_yaws = directed_yaws
         return self._cached_graph, self._cached_bounds
+
+    @staticmethod
+    def _heal_broken_endpoints(graph: nx.Graph, max_gap_m: float = 3.0) -> None:
+        """Bridges degree-1 road endpoints separated by small grid-rounding gaps."""
+        cell = max(1.0, float(max_gap_m))
+        buckets: Dict[Tuple[int, int], List[Tuple[float, float]]] = {}
+        for node in graph.nodes:
+            bx = int(math.floor(node[0] / cell))
+            by = int(math.floor(node[1] / cell))
+            buckets.setdefault((bx, by), []).append(node)
+
+        max_gap_sq = max_gap_m * max_gap_m
+        broken = [n for n, deg in graph.degree() if deg == 1]
+        for p in broken:
+            if graph.degree(p) != 1:
+                continue
+            bx = int(math.floor(p[0] / cell))
+            by = int(math.floor(p[1] / cell))
+            nbrs = set(graph.neighbors(p)) | {p}
+            best_node = None
+            best_d2 = max_gap_sq + 1e-6
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for cand in buckets.get((bx + dx, by + dy), ()):
+                        if cand in nbrs:
+                            continue
+                        d2 = (cand[0] - p[0]) ** 2 + (cand[1] - p[1]) ** 2
+                        if d2 <= best_d2:
+                            best_d2 = d2
+                            best_node = cand
+            if best_node is not None:
+                graph.add_edge(p, best_node, weight=math.sqrt(best_d2))
 
     # ------------------------------------------------------------------
     # Dynamic Obstacle API for Slime Mold Adaptation
@@ -196,7 +230,7 @@ class OfflineCacheRouter:
     def list_obstacles(self) -> List[DynamicObstacle]:
         return list(self._pending_obstacles.values())
 
-    def get_map_roads_payload(self, map_name: str, max_segments: int = 3500) -> Dict[str, Any]:
+    def get_map_roads_payload(self, map_name: str, max_segments: int = 20000) -> Dict[str, Any]:
         """Returns map bounds and road segments for browser/mobile canvas rendering."""
         key = self.normalize_map_key(map_name)
         cache_file = self.config_dir / f"{key}_roads_cache.json"

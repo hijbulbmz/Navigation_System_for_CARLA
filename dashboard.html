@@ -281,7 +281,7 @@
       const scale = Math.min((canvas.width - 2 * pad) / spanX, (canvas.height - 2 * pad) / spanY);
       const offX = (canvas.width - spanX * scale) / 2;
       const offY = (canvas.height - spanY * scale) / 2;
-      return { minX, maxY, scale, offX, offY };
+      return { minX, minY, maxY, scale, offX, offY };
     }
 
     function worldToPx(wx, wy, t) {
@@ -505,6 +505,7 @@
       } catch (e) { }
     }
 
+    loadMapRoads("Town04").then(drawMap);
     setInterval(poll, 200);
     poll();
   </script>

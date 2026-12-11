@@ -108,6 +108,12 @@ class TestDynamicPhysarumSolver(unittest.TestCase):
         self.assertTrue(plan2.solver_diagnostics["warm_started"])
         self.assertLess(plan2.total_distance_m, plan1.total_distance_m)
 
+    def test_town04_broken_endpoints_healed(self):
+        router = OfflineCacheRouter()
+        graph, _ = router._load_map_graph("Town04")
+        broken = [n for n, deg in graph.degree() if deg == 1]
+        self.assertEqual(len(broken), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

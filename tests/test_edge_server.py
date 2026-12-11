@@ -126,6 +126,7 @@ class TestEdgeNavigationServer(unittest.TestCase):
         dash = self.client.get("/dashboard")
         self.assertEqual(dash.status_code, 200)
         self.assertIn("Tap anywhere on the map", dash.text)
+        self.assertIn("return { minX, minY, maxY, scale, offX, offY }", dash.text)
 
         roads_res = self.client.get("/map_roads/Town04")
         self.assertEqual(roads_res.status_code, 200)
